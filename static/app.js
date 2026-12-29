@@ -198,7 +198,7 @@ function contasHtml(t) {
 function diagramaGrupo(g) {
   const dest = g.destinos.map(d => `<div class="no no-destino"><div><span class="rotulo">Destino</span><b>#${d}</b>` +
     `<span>${esc(g.nomes[d] || "…")}</span></div>${contasHtml(g.totais[d])}</div>`).join("");
-  return `<div class="diagrama"><div class="no no-origem"><span class="rotulo">Origem</span><b>#${g.origem}</b>` +
+  return `<div class="diagrama ${(g.vivo ?? ["monitorando", "replicando", "iniciando"].includes(g.status)) ? "vivo" : ""} ${g.status === "falhou" ? "falhou" : ""}"><div class="no no-origem"><span class="rotulo">Origem</span><b>#${g.origem}</b>` +
     `<span>${esc(g.nome_origem || "")}</span></div><div class="conectores"></div><div class="no-destinos">${dest}</div></div>`;
 }
 
@@ -302,3 +302,40 @@ function acompanharMonitor(url) {
   }
   tick();
 }
+
+// ---------- Setas do diagrama origem → destinos (uma ligação por destino, desenhada em SVG)
+function desenharConectores() {
+  const NS = "http://www.w3.org/2000/svg";
+  const fase = -(performance.now() % 1200) + "ms";   // mantém a animação contínua entre atualizações
+  document.querySelectorAll(".diagrama").forEach(dg => {
+    const area = dg.querySelector(".conectores");
+    const origem = dg.querySelector(".no-origem");
+    const destinos = dg.querySelectorAll(".no-destinos .no-destino");
+    if (!area || !origem || !destinos.length || !area.offsetWidth) return;
+    const ra = area.getBoundingClientRect(), ro = origem.getBoundingClientRect();
+    const w = ra.width, x0 = 0, y0 = ro.top + ro.height / 2 - ra.top, x1 = w - 7;
+    const assinatura = [w, ra.height, y0, ...[...destinos].map(d => { const r = d.getBoundingClientRect(); return Math.round(r.top + r.height / 2 - ra.top); })].join(",");
+    if (area.dataset.ass === assinatura && area.querySelector("svg")) return;
+    area.dataset.ass = assinatura;
+    const svg = document.createElementNS(NS, "svg");
+    const el = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); svg.appendChild(e); return e; };
+    const caminhos = [...destinos].map(d => {
+      const r = d.getBoundingClientRect(), y1 = r.top + r.height / 2 - ra.top, mx = w * 0.5;
+      return { d: `M ${x0} ${y0} C ${mx} ${y0}, ${mx} ${y1}, ${x1} ${y1}`, y1 };
+    });
+    caminhos.forEach(c => el("path", { d: c.d, class: "lig" }));
+    caminhos.forEach(c => { const f = el("path", { d: c.d, class: "lig-fluxo" }); f.style.animationDelay = fase; });
+    caminhos.forEach(c => el("path", { d: `M ${w} ${c.y1} L ${w - 8} ${c.y1 - 5} L ${w - 8} ${c.y1 + 5} Z`, class: "ponta" }));
+    el("circle", { cx: x0, cy: y0, r: 4, class: "base" });
+    area.replaceChildren(svg);
+  });
+}
+(function () {
+  let pendente = false;
+  const agendar = () => { if (!pendente) { pendente = true; requestAnimationFrame(() => { pendente = false; desenharConectores(); }); } };
+  new MutationObserver(muts => { if (muts.some(m => !(m.target.closest && m.target.closest(".conectores")))) agendar(); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener("resize", agendar);
+  document.addEventListener("DOMContentLoaded", agendar);
+  agendar();
+})();

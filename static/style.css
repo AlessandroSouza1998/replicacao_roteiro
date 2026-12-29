@@ -260,7 +260,7 @@ table.resumo td.num, table.resumo th.num { text-align: right; font-variant-numer
 .proc-titulo small { color: var(--sub); font-weight: 400; }
 
 /* diagrama origem → destinos */
-.diagrama { display: grid; grid-template-columns: minmax(180px, 240px) 64px 1fr; align-items: center; gap: 0; }
+.diagrama { display: grid; grid-template-columns: minmax(180px, 240px) 88px 1fr; align-items: center; gap: 0; }
 @media (max-width: 760px) { .diagrama { grid-template-columns: 1fr; } .conectores { display: none; } }
 .no { background: var(--bg-2); border: 1px solid var(--borda-2); border-radius: 10px; padding: 10px 12px; min-width: 0; }
 .no .rotulo { display: block; }
@@ -270,12 +270,20 @@ table.resumo td.num, table.resumo th.num { text-align: right; font-variant-numer
 .no-destinos { display: flex; flex-direction: column; gap: 8px; }
 .no-destino { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; }
 .no-destino .barra-mini { grid-column: 1 / -1; }
-.conectores { position: relative; height: 100%; min-height: 40px; }
-.conectores::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--borda-2); }
-.proc.vivo .conectores::before { background: linear-gradient(90deg, var(--borda-2), var(--vivo), var(--borda-2)); background-size: 200% 100%; animation: fluir 1.8s linear infinite; }
-.conectores::after { content: "▶"; position: absolute; right: -2px; top: 50%; transform: translateY(-52%); font-size: 10px; color: var(--borda-2); }
-.proc.vivo .conectores::after { color: var(--vivo); }
-@keyframes fluir { from { background-position: 200% 0; } to { background-position: 0 0; } }
+.conectores { position: relative; align-self: stretch; min-height: 40px; }
+.conectores svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.conectores .lig { fill: none; stroke: var(--borda-2); stroke-width: 2; stroke-linecap: round; }
+.conectores .lig-fluxo { fill: none; stroke: var(--vivo); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 4 14; opacity: 0; }
+.conectores .ponta { fill: var(--borda-2); }
+.conectores .base { fill: var(--bg-2); stroke: var(--borda-2); stroke-width: 2; }
+.proc.vivo .conectores .lig, .diagrama.vivo .conectores .lig { stroke: rgba(69,214,196,.35); }
+.proc.vivo .conectores .lig-fluxo, .diagrama.vivo .conectores .lig-fluxo { opacity: 1; animation: fluir 1.2s linear infinite; }
+.proc.vivo .conectores .ponta, .diagrama.vivo .conectores .ponta { fill: var(--vivo); }
+.proc.vivo .conectores .base, .diagrama.vivo .conectores .base { stroke: var(--vivo); }
+.proc.falhou .conectores .lig, .diagrama.falhou .conectores .lig { stroke: rgba(242,121,123,.45); }
+.proc.falhou .conectores .ponta, .diagrama.falhou .conectores .ponta { fill: var(--perigo); }
+.proc.falhou .conectores .base, .diagrama.falhou .conectores .base { stroke: var(--perigo); }
+@keyframes fluir { from { stroke-dashoffset: 18; } to { stroke-dashoffset: 0; } }
 .contas { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .conta { font-size: 11.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: var(--sup-3); color: var(--sub); font-variant-numeric: tabular-nums; }
 .conta.ins { background: var(--ok-fundo); color: var(--ok); }
