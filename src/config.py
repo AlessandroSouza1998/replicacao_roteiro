@@ -40,9 +40,15 @@ SECRET_KEY = _get("SECRET_KEY")
 TIMEOUT = 30
 
 
+class ErroConfiguracao(RuntimeError):
+    """Configuração ausente/inválida. É uma Exception comum (não SystemExit) para que a aplicação web
+    mostre a mensagem em vez de derrubar o processo (ex.: função serverless na Vercel)."""
+
+
 def validar() -> None:
     faltando = [n for n in ("BASE_URL", "LOGIN_PATH", "USUARIO", "SENHA", "DATA_PATH") if not globals()[n]]
     if faltando:
-        raise SystemExit(f"Configuração incompleta no .env: {', '.join(faltando)}")
+        raise ErroConfiguracao(f"Configuração incompleta: faltam as variáveis de ambiente {', '.join(faltando)} "
+                               "(no .env local ou nas Environment Variables do serviço).")
     if not BASE_URL.lower().startswith("https://"):
-        raise SystemExit("BASE_URL deve usar HTTPS.")
+        raise ErroConfiguracao("BASE_URL deve usar HTTPS.")

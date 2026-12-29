@@ -6,7 +6,7 @@
 <section class="cartao">
   <h1>{{ titulo }}</h1>
   <pre class="erro-detalhe">{{ mensagem }}</pre>
-  <p class="sub">Verifique a conexão e as credenciais no arquivo <code>.env</code>.</p>
+  <p class="sub">Verifique a conexão e as variáveis de ambiente (USUARIO, SENHA, BASE_URL…) — no arquivo <code>.env</code> local ou nas configurações do serviço publicado.</p>
   <a class="btn btn-primario" href="{{ url_for('index') }}">Voltar ao início</a>
 </section>
 {% endblock %}
