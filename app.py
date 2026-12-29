@@ -23,7 +23,7 @@ from src.sincronizar import aplicar_sync as aplicar, assinatura_plano, preparar_
 
 app = Flask(__name__)
 app.secret_key = config.SECRET_KEY or os.urandom(24)
-EM_PRODUCAO = bool(os.getenv("RENDER"))          # o Render define RENDER=true nos serviços
+EM_PRODUCAO = bool(os.getenv("RENDER") or os.getenv("VERCEL"))   # definidos pelo Render / pela Vercel
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=EM_PRODUCAO,
                   PERMANENT_SESSION_LIFETIME=timedelta(hours=12))
 
