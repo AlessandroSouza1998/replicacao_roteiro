@@ -30,7 +30,8 @@ ITEMS_FIELD = _get("ITEMS_FIELD")
 
 # Pasta de dados (backups, logs, planos, estado da replicação automática).
 # No Render aponte DATA_DIR para o disco persistente (ex.: /var/data); localmente usa ./data.
-PASTA_DADOS = Path(_get("DATA_DIR") or (RAIZ / "data"))
+# Na Vercel só /tmp aceita escrita (e é temporário).
+PASTA_DADOS = Path(_get("DATA_DIR") or ("/tmp/data" if os.getenv("VERCEL") else RAIZ / "data"))
 PASTA_SAIDA = PASTA_DADOS / "raw"
 
 # Acesso à aplicação web (tela de login). Obrigatório quando publicada na internet.
