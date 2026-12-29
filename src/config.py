@@ -7,6 +7,11 @@ from dotenv import load_dotenv
 RAIZ = Path(__file__).resolve().parent.parent
 load_dotenv(RAIZ / ".env")
 
+# Fuso de Manaus para os horários (a Vercel reserva a variável TZ, então é definido aqui).
+os.environ.setdefault("TZ", "America/Manaus")
+if hasattr(__import__("time"), "tzset"):
+    __import__("time").tzset()
+
 
 def _get(nome: str, padrao: str = "") -> str:
     return os.getenv(nome, padrao).strip()
