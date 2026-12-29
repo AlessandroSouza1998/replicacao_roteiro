@@ -24,6 +24,7 @@
       <a class="{{ 'ativo' if secao == 'manual' }}" href="{{ url_for('index') }}"><span class="ic">▤</span> Manual</a>
       <span class="menu-titulo">Ferramentas</span>
       <a class="{{ 'ativo' if secao == 'cm' }}" href="{{ url_for('cm_index') }}"><span class="ic">✎</span> Correção de CM ID</a>
+      {% if login_ativo %}<a class="sair" href="{{ url_for('sair') }}"><span class="ic">⎋</span> Sair</a>{% endif %}
     </nav>
 
     <details class="regras">

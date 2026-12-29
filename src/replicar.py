@@ -30,7 +30,7 @@ from src import config
 from src.auth import criar_sessao, login
 from src.extract import get_json
 
-PASTA = config.RAIZ / "data"
+PASTA = config.PASTA_DADOS
 CAMPOS_ITEM = ("origem", "cm_id", "titulo_midia", "tempo", "tipo_midia", "cliente_controlador")
 CAMPOS_COMERCIAL = ("origem", "tipo_midia", "ip_pt", "cm_id", "titulo_midia", "tempo", "cliente_controlador", "segmento")
 

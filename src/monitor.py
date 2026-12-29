@@ -18,7 +18,7 @@ from src.extract import get_json
 from src.replicar import ler_roteiro
 from src import tempo_real as TR
 
-PASTA_ESTADO = config.RAIZ / "data" / "automatica"   # um arquivo por grupo: estado_{origem}.json
+PASTA_ESTADO = config.PASTA_DADOS / "automatica"   # um arquivo por grupo: estado_{origem}.json
 
 
 def arq_estado(origem):

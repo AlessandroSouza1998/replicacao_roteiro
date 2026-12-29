@@ -313,3 +313,12 @@ table.resumo td.num, table.resumo th.num { text-align: right; font-variant-numer
 .grupo-linha td { vertical-align: middle; }
 
 .rodape { display: none; }
+
+/* ---------------------------------------------------------- login */
+.tela-login { display: grid; place-items: center; min-height: 100vh; padding: 20px; }
+.caixa-login { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 16px; padding: 28px; }
+.caixa-login .marca { padding: 0 0 6px; }
+.caixa-login .campo { flex: none; }
+.caixa-login input { min-width: 0; width: 100%; }
+.caixa-login .btn { justify-content: center; }
+.menu a.sair { color: var(--fraco); }

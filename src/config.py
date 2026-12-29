@@ -28,7 +28,15 @@ PAGE_SIZE_PARAM = _get("PAGE_SIZE_PARAM")
 PAGE_SIZE = int(_get("PAGE_SIZE", "100") or 100)
 ITEMS_FIELD = _get("ITEMS_FIELD")
 
-PASTA_SAIDA = RAIZ / "data" / "raw"
+# Pasta de dados (backups, logs, planos, estado da replicação automática).
+# No Render aponte DATA_DIR para o disco persistente (ex.: /var/data); localmente usa ./data.
+PASTA_DADOS = Path(_get("DATA_DIR") or (RAIZ / "data"))
+PASTA_SAIDA = PASTA_DADOS / "raw"
+
+# Acesso à aplicação web (tela de login). Obrigatório quando publicada na internet.
+APP_USUARIO = _get("APP_USUARIO")
+APP_SENHA = _get("APP_SENHA")
+SECRET_KEY = _get("SECRET_KEY")
 TIMEOUT = 30
 
 

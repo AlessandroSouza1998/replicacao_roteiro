@@ -19,3 +19,16 @@ python -m venv .venv
 copy .env.example .env      # preencha USUARIO e SENHA
 .venv\Scripts\python app.py # http://127.0.0.1:5000
 ```
+
+## Deploy no Render
+1. No Render: **New + → Blueprint** e selecione este repositório (usa o `render.yaml`).
+2. Preencha as variáveis pedidas:
+   - `APP_USUARIO` / `APP_SENHA` — login da aplicação (obrigatório; sem eles o site fica bloqueado);
+   - `USUARIO` / `SENHA` — conta da plataforma Roteiro.
+3. Plano **Starter** (pago): o gratuito desliga sem acesso (a replicação automática pararia) e não tem disco.
+4. O disco persistente em `/var/data` guarda backups, logs e o estado dos grupos — eles voltam sozinhos após cada deploy.
+
+Observações:
+- Rode sempre com **1 worker** (já configurado): os grupos de replicação automática vivem no processo.
+- Não ligue o mesmo grupo no Render e numa máquina local ao mesmo tempo — os dois gravariam nos mesmos destinos.
+- Verificação de saúde: `GET /saude`.

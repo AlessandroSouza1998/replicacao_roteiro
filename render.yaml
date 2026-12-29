@@ -1,0 +1,48 @@
+# Blueprint do Render: New + > Blueprint > selecione este repositório.
+# Plano pago (starter) é necessário: o gratuito desliga após 15 min sem acesso (a replicação
+# automática pararia) e não permite disco persistente.
+services:
+  - type: web
+    name: replicacao-roteiro
+    runtime: python
+    plan: starter
+    region: virginia
+    buildCommand: pip install -r requirements.txt
+    # 1 worker obrigatório: estado em memória e grupos de replicação automática por processo.
+    startCommand: gunicorn wsgi:app --workers 1 --threads 8 --timeout 180 --bind 0.0.0.0:$PORT
+    healthCheckPath: /saude
+    disk:
+      name: dados
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: TZ
+        value: America/Manaus
+      - key: DATA_DIR
+        value: /var/data
+      - key: SECRET_KEY
+        generateValue: true
+      # --- acesso à aplicação (tela de login) — preencha no painel do Render
+      - key: APP_USUARIO
+        sync: false
+      - key: APP_SENHA
+        sync: false
+      # --- plataforma Roteiro
+      - key: BASE_URL
+        value: https://roteiro.redeamazonica.com.br
+      - key: LOGIN_PATH
+        value: /api/auth/login
+      - key: LOGIN_FORMAT
+        value: json
+      - key: LOGIN_USER_FIELD
+        value: username
+      - key: LOGIN_PASS_FIELD
+        value: password
+      - key: DATA_PATH
+        value: /api/roteiros
+      - key: USUARIO
+        sync: false
+      - key: SENHA
+        sync: false

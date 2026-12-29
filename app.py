@@ -1,15 +1,17 @@
-"""Interface web local para o processo de replicação de roteiros (1 origem → N destinos).
+"""Interface web do processo de replicação de roteiros.
 
-Uso:
-    .venv\\Scripts\\python app.py        ->  http://127.0.0.1:5000
+Uso local:   .venv\\Scripts\\python app.py   ->  http://127.0.0.1:5000
+Produção:    gunicorn wsgi:app  (ver render.yaml)
 """
+import hmac
 import json
 import os
 import threading
+import time
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from flask import Flask, abort, flash, jsonify, redirect, render_template, request, url_for
+from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
 
 from collections import Counter
 
@@ -20,7 +22,57 @@ from src.monitor import Monitor, carregar_estados
 from src.sincronizar import aplicar_sync as aplicar, assinatura_plano, preparar_sync as preparar
 
 app = Flask(__name__)
-app.secret_key = os.urandom(24)
+app.secret_key = config.SECRET_KEY or os.urandom(24)
+EM_PRODUCAO = bool(os.getenv("RENDER"))          # o Render define RENDER=true nos serviços
+app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=EM_PRODUCAO,
+                  PERMANENT_SESSION_LIFETIME=timedelta(hours=12))
+
+
+# ------------------------------------------------------------------ acesso (login)
+LIVRES = {"login", "static", "saude"}
+
+
+@app.before_request
+def exigir_login():
+    if request.endpoint in LIVRES:
+        return None
+    if not config.APP_SENHA:
+        if EM_PRODUCAO:   # publicado sem senha: nunca deixar aberto
+            return ("Acesso bloqueado: configure APP_USUARIO e APP_SENHA nas variáveis de ambiente do serviço.", 503)
+        return None       # uso local (127.0.0.1) sem senha configurada
+    if session.get("logado"):
+        return None
+    if request.path.startswith("/api/"):
+        return jsonify({"erro": "não autenticado"}), 401
+    return redirect(url_for("login", proximo=request.full_path if request.method == "GET" else None))
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        u, s = request.form.get("usuario", ""), request.form.get("senha", "")
+        ok = (config.APP_SENHA and hmac.compare_digest(u.encode(), config.APP_USUARIO.encode())
+              and hmac.compare_digest(s.encode(), config.APP_SENHA.encode()))
+        if ok:
+            session.clear()
+            session.permanent = True
+            session["logado"] = True
+            destino = request.args.get("proximo") or ""
+            return redirect(destino if destino.startswith("/") and not destino.startswith("//") else url_for("painel"))
+        time.sleep(1.5)   # freia tentativas repetidas
+        flash("Usuário ou senha inválidos.", "erro")
+    return render_template("login.html")
+
+
+@app.get("/sair")
+def sair():
+    session.clear()
+    return redirect(url_for("login"))
+
+
+@app.get("/saude")
+def saude():
+    return jsonify({"ok": True, "grupos_ativos": len(monitores_ativos())})
 
 SIMULACOES = {}           # sim_id -> {origem, destinos, preps, erros, gerado_em}
 EXECUCOES = {}            # job_id -> estado da execução
@@ -53,7 +105,7 @@ def roteiros_em_uso():
 def contexto_global():
     grupos = [{"id": mid, "origem": m.origem, "nome_origem": m.nome_origem, "destinos": m.destinos, "status": m.status, "nomes": m.nomes}
               for mid, m in monitores_ativos()]
-    return {"monitor_ativo": grupos[0] if grupos else None, "grupos_ativos": grupos}
+    return {"monitor_ativo": grupos[0] if grupos else None, "grupos_ativos": grupos, "login_ativo": bool(config.APP_SENHA)}
 
 
 # ------------------------------------------------------------------ utilitários
@@ -480,8 +532,20 @@ def cm_tarefa(tid):
     return render_template("cm_tarefa.html", t=t, passo=0)
 
 
-if __name__ == "__main__":
+_INICIADO = False
+
+
+def iniciar():
+    """Valida a configuração e retoma os grupos de replicação automática (uma vez por processo)."""
+    global _INICIADO
+    if _INICIADO:
+        return
+    _INICIADO = True
     config.validar()
     retomar_automatica()
+
+
+if __name__ == "__main__":
+    iniciar()
     print("Abra no navegador: http://127.0.0.1:5000")
     app.run(host="127.0.0.1", port=5000, debug=False)

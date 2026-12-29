@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar · Replicador de Roteiros</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="tela-login">
+  <form method="post" class="cartao caixa-login">
+    <div class="marca"><span class="logo">⇄</span><span>Replicador<small>Roteiros · Marupi</small></span></div>
+    {% with msgs = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in msgs %}<div class="aviso aviso-{{ cat }}">{{ msg }}</div>{% endfor %}
+    {% endwith %}
+    <div class="campo"><label for="usuario">Usuário</label>
+      <input id="usuario" name="usuario" autocomplete="username" required autofocus></div>
+    <div class="campo"><label for="senha">Senha</label>
+      <input id="senha" name="senha" type="password" autocomplete="current-password" required></div>
+    <button type="submit" class="btn btn-primario">Entrar</button>
+  </form>
+</body>
+</html>
