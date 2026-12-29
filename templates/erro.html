@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% set secao = "" %}
+{% block titulo %}Erro{% endblock %}
+{% block h1 %}Algo deu errado{% endblock %}
+{% block conteudo %}
+<section class="cartao">
+  <h1>{{ titulo }}</h1>
+  <pre class="erro-detalhe">{{ mensagem }}</pre>
+  <p class="sub">Verifique a conexão e as credenciais no arquivo <code>.env</code>.</p>
+  <a class="btn btn-primario" href="{{ url_for('index') }}">Voltar ao início</a>
+</section>
+{% endblock %}

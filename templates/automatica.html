@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% set secao = 'automatica' %}
+{% block titulo %}Replicação automática{% endblock %}
+{% block h1 %}Replicação automática{% endblock %}
+{% block subtitulo %}<p>O sistema vigia cada origem e repete sozinho, nos destinos, toda alteração feita nela.</p>{% endblock %}
+{% block conteudo %}
+
+{% if grupos_ativos %}
+<div class="secao-titulo"><h2>Grupos ligados · {{ grupos_ativos|length }}</h2><a class="link" href="{{ url_for('painel') }}">ver no painel →</a></div>
+<div class="processos">
+  {% for g in grupos_ativos %}
+  <div class="proc vivo">
+    <div class="proc-topo">
+      <div class="proc-titulo"><span class="status status-{{ g.status }}">{{ 'ao vivo' if g.status == 'monitorando' else g.status }}</span> Origem #{{ g.origem }}</div>
+      <div class="botoes">
+        <a class="btn btn-pequeno" href="{{ url_for('monitor', mon_id=g.id) }}">Abrir painel</a>
+        <form method="post" action="{{ url_for('monitor_parar', mon_id=g.id) }}" class="inline"
+              onsubmit="return confirm('Parar a replicação automática da origem #{{ g.origem }}?')">
+          <button type="submit" class="btn btn-pequeno btn-perigo">■ Parar</button></form>
+      </div>
+    </div>
+    <div class="diagrama">
+      <div class="no no-origem"><span class="rotulo">Origem</span><b>#{{ g.origem }}</b><span>{{ g.nome_origem }}</span></div>
+      <div class="conectores"></div>
+      <div class="no-destinos">
+        {% for d in g.destinos %}<div class="no no-destino"><div><span class="rotulo">Destino</span><b>#{{ d }}</b><span>{{ g.nomes.get(d, '') }}</span></div></div>{% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<section class="cartao">
+  <div class="cab-linha"><h2>{{ 'Adicionar outro grupo' if grupos_ativos else 'Ligar um grupo' }}</h2>
+    <span class="nota" style="margin:0">Cada grupo = 1 origem → os destinos que você escolher</span></div>
+
+  <div class="filtros">
+    <label>Data
+      <select id="filtro-data">
+        <option value="">Todas</option>
+        {% for d in datas %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Praça / estado
+      <input id="filtro-texto" type="search" placeholder="ex.: MANAUS">
+    </label>
+  </div>
+  <form method="post" action="{{ url_for('monitor_iniciar') }}" id="form-sim">
+    <div class="grade-selecao">
+      <div class="campo">
+        <label for="origem">Origem (roteiro principal)</label>
+        <select id="origem" name="origem" required class="sel-roteiro">
+          <option value="">Selecione…</option>
+          {% for r in roteiros %}
+          <option value="{{ r.id }}" data-data="{{ r.data }}" data-busca="{{ (r.nome_praca ~ ' ' ~ r.estado ~ ' #' ~ r.id)|upper }}"
+                  {{ 'disabled' if r.id in uso }}>
+            #{{ r.id }} · {{ r.nome_praca }} ({{ r.estado }}) · {{ r.data }}{% if r.id in uso %} — em uso{% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="campo">
+        <label>Destinos <span class="contador" id="contador-destinos">0 selecionado(s)</span></label>
+        <div class="lista-destinos" id="lista-destinos">
+          {% for r in roteiros %}
+          <label class="item-destino {{ 'desabilitado' if r.id in uso }}" data-data="{{ r.data }}" data-busca="{{ (r.nome_praca ~ ' ' ~ r.estado ~ ' #' ~ r.id)|upper }}"
+                 {% if r.id in uso %}data-em-uso="1"{% endif %}>
+            <input type="checkbox" name="destino" value="{{ r.id }}" {{ 'disabled' if r.id in uso }}>
+            <span><b>#{{ r.id }}</b> · {{ r.nome_praca }} ({{ r.estado }}) · {{ r.data }}{% if r.id in uso %} <small>em uso ({{ uso[r.id].papel }}{% if uso[r.id].papel == 'destino' %} de #{{ uso[r.id].origem }}{% endif %})</small>{% endif %}</span>
+          </label>
+          {% endfor %}
+        </div>
+        <div class="mini-acoes">
+          <button type="button" class="link" id="marcar-visiveis">Marcar visíveis</button>
+          <button type="button" class="link" id="limpar-destinos">Limpar</button>
+        </div>
+      </div>
+    </div>
+    <div class="selecionados" id="selecionados"></div>
+    <p class="erro-inline" id="erro-form" hidden></p>
+    <div class="form-exec" style="margin-top:12px">
+      <div class="campo" style="flex:0 1 180px"><label for="intervalo">Verificar a cada (s)</label>
+        <input id="intervalo" name="intervalo" type="number" min="3" value="{{ intervalo }}"></div>
+      <div class="campo"><label for="conf-mon">Digite EXECUTAR para confirmar</label>
+        <input id="conf-mon" name="confirmacao" autocomplete="off" placeholder="EXECUTAR"></div>
+      <div class="acoes"><button type="submit" class="btn btn-primario" id="btn-mon">⟳ Ligar grupo</button></div>
+    </div>
+    <p class="nota">Depois de ligado, o sistema grava nos destinos sozinho, sem pedir confirmação. Um roteiro só pode estar em um grupo.</p>
+  </form>
+</section>
+
+<details class="explica">
+  <summary>Como funciona (especificação)</summary>
+  <ol class="fluxo">
+    <li><b>Ao ligar</b> — tira uma foto da origem e casa cada linha com a do destino. Nada é gravado; diferenças antigas ficam como estão.</li>
+    <li><b>Vigilância</b> — consulta a origem a cada N segundos e, quando ela muda, compara com a foto anterior.</li>
+    <li><b>Replicação</b> — em todos os destinos do grupo: linha nova → <b>inserida</b>; retirada → <b>retirada</b>;
+      CM/título/duração trocados → <b>atualizados</b>; linha movida → <b>remanejada</b>.</li>
+    <li><b>Posição</b> — mesmo programa e break, ao lado do mesmo vizinho da origem; conferida após gravar.</li>
+    <li><b>O que vai</b> — <b>CH</b> e <b>CP</b> (rede ou local) e <b>PT de rede</b> (R/C). A origem (R/C/L) de uma linha nunca muda.</li>
+    <li><b>O que nunca vai</b> — <b>L/PT</b> (comercial local) e outros tipos (VH, CA, FL…).</li>
+    <li><b>Destino respeitado</b> — linha alterada pelo operador do destino não é sobrescrita (aviso no painel).</li>
+    <li><b>Segurança</b> — validação a cada ciclo; se algo falhar, o grupo para.</li>
+    <li><b>Reinício</b> — o estado fica salvo; ao reiniciar o servidor os grupos voltam sozinhos e replicam o que mudou no intervalo.</li>
+  </ol>
+</details>
+{% endblock %}

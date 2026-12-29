@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% set secao = 'manual' %}
+{% block titulo %}Replicação manual{% endblock %}
+{% block h1 %}Replicação manual{% endblock %}
+{% block subtitulo %}<p>Simule, revise e só então grave — uma vez, sob seu comando.</p>{% endblock %}
+{% block acoes_topo %}
+  <a class="btn" href="{{ url_for('index', origem=origem, destino=destinos) }}" title="Recarregar a lista de roteiros">⟳ Recarregar lista</a>
+{% endblock %}
+{% block conteudo %}
+<ol class="etapas"><li class="ativa">Seleção</li><li>Simulação</li><li>Execução e validação</li></ol>
+
+<section class="cartao">
+  <div class="filtros">
+    <label>Data
+      <select id="filtro-data">
+        <option value="">Todas</option>
+        {% for d in datas %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Praça / estado
+      <input id="filtro-texto" type="search" placeholder="ex.: MANACAPURU">
+    </label>
+    <span class="nota" style="margin:0 0 10px auto">{{ roteiros|length }} roteiros · lista de {{ carregado_em }}</span>
+  </div>
+
+  <form method="post" action="{{ url_for('simular') }}" id="form-sim">
+    <div class="grade-selecao">
+      <div class="campo">
+        <label for="origem">Origem</label>
+        <select id="origem" name="origem" required class="sel-roteiro">
+          <option value="">Selecione…</option>
+          {% for r in roteiros %}
+          <option value="{{ r.id }}" data-data="{{ r.data }}" data-busca="{{ (r.nome_praca ~ ' ' ~ r.estado ~ ' #' ~ r.id)|upper }}"
+                  {{ 'selected' if origem == r.id|string }}>
+            #{{ r.id }} · {{ r.nome_praca }} ({{ r.estado }}) · {{ r.data }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="campo">
+        <label>Destinos <span class="contador" id="contador-destinos">0 selecionado(s)</span></label>
+        <div class="lista-destinos" id="lista-destinos">
+          {% for r in roteiros %}
+          <label class="item-destino" data-data="{{ r.data }}" data-busca="{{ (r.nome_praca ~ ' ' ~ r.estado ~ ' #' ~ r.id)|upper }}">
+            <input type="checkbox" name="destino" value="{{ r.id }}" {{ 'checked' if r.id|string in destinos }}>
+            <span><b>#{{ r.id }}</b> · {{ r.nome_praca }} ({{ r.estado }}) · {{ r.data }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        <div class="mini-acoes">
+          <button type="button" class="link" id="marcar-visiveis">Marcar visíveis</button>
+          <button type="button" class="link" id="limpar-destinos">Limpar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="selecionados" id="selecionados"></div>
+    <p class="erro-inline" id="erro-form" hidden></p>
+    <div class="acoes" style="margin-top:12px"><button type="submit" class="btn btn-primario" id="btn-sim">Simular →</button>
+      <span class="nota" style="margin:0">Nada é gravado nesta etapa.</span></div>
+  </form>
+</section>
+
+<details class="explica">
+  <summary>Como funciona</summary>
+  <ol class="fluxo">
+    <li><b>Simulação</b> — compara cada programa + break da origem com o destino e monta o plano: <b>atualizar</b> no lugar, <b>inserir</b> o que falta ao lado do mesmo vizinho e <b>retirar</b> o que sobra.</li>
+    <li><b>Execução</b> — destino por destino, com backup: atualizar → inserir → retirar.</li>
+    <li><b>Validação</b> — cada break fica idêntico à origem nas linhas levadas; L/PT e demais linhas intactos. Se um destino falhar, os próximos não rodam.</li>
+    <li><b>Linhas levadas</b> — <b>CH</b> e <b>CP</b> (rede ou local) e <b>PT de rede</b>. Nunca <b>L/PT</b>; a origem (R/C/L) nunca muda.</li>
+    <li>Quer que isso aconteça sozinho a cada alteração? Use a <a href="{{ url_for('automatica') }}">Replicação automática</a>.</li>
+  </ol>
+</details>
+{% endblock %}

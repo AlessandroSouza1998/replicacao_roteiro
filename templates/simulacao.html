@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% set secao = 'manual' %}
+{% block titulo %}Simulação #{{ sim.origem }}{% endblock %}
+{% block h1 %}Simulação{% endblock %}
+{% block subtitulo %}<p>{% if sim.orig %}Origem <b>#{{ sim.orig.id }} · {{ sim.orig.nome_praca }}</b> ({{ sim.orig.data }}, alterada em {{ sim.orig.atualizado_em }}) · {% endif %}gerada às {{ sim.gerado_em }} · nada foi gravado</p>{% endblock %}
+{% block acoes_topo %}
+  <a class="btn" href="{{ url_for('index', origem=sim.origem, destino=sim.destinos) }}">← Seleção</a>
+  <form method="post" action="{{ url_for('atualizar', sim_id=sim_id) }}" class="inline form-atualizar">
+    <button type="submit" class="btn" title="Refaz a simulação com os dados atuais">⟳ Atualizar</button>
+  </form>
+{% endblock %}
+{% block conteudo %}
+<ol class="etapas"><li class="feita">Seleção</li><li class="ativa">Simulação</li><li>Execução e validação</li></ol>
+
+<section class="cartao">
+  <div class="cab-linha"><h2>Resumo por destino</h2></div>
+  <div class="tabela-wrap"><table class="resumo">
+    <thead><tr><th>Destino</th><th>Praça</th><th>Data</th><th class="num">Comerciais L/PT</th><th class="num">Mesmo CM</th>
+      <th class="num">Breaks diferentes</th><th class="num">Atualizar</th><th class="num">Inserir</th><th class="num">Retirar</th><th class="num">Puladas</th><th></th></tr></thead>
+    <tbody>
+    {% for d in detalhes %}
+      {% if d.erro %}
+      <tr><td>#{{ d.id }}</td><td colspan="9" class="erro-inline">Erro: {{ d.erro }}</td><td></td></tr>
+      {% else %}
+      <tr><td><b>#{{ d.id }}</b></td><td>{{ d.p.dest.nome_praca }}</td><td>{{ d.p.dest.data }}</td>
+          <td class="num">{{ d.p.comerciais|length }}</td>
+          <td class="num {{ 'txt-alerta' if d.p.aviso }}">{{ (100 * d.p.casamento)|round|int }}%</td>
+          <td class="num">{{ d.p.breaks_diferentes }}/{{ d.p.breaks|length }}</td>
+          <td class="num"><b>{{ d.p.atualizar|length }}</b></td><td class="num"><b>{{ d.p.insercoes|length }}</b></td>
+          <td class="num"><b>{{ d.p.retirar|length }}</b></td>
+          <td class="num">{{ d.p.pulados|length }}</td><td><a href="#dest-{{ d.id }}">detalhes ↓</a></td></tr>
+      {% if d.p.aviso %}<tr><td></td><td colspan="10" class="erro-inline">⚠ {{ d.p.aviso }}</td></tr>{% endif %}
+      {% endif %}
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<section class="cartao">
+  <div class="cab-linha"><h2>Executar</h2></div>
+  {% set executaveis = detalhes|selectattr('p', 'defined')|list %}
+  <form method="post" action="{{ url_for('executar', sim_id=sim_id) }}" class="form-exec">
+    <div class="campo largo">
+      <label>Destinos a executar</label>
+      <div class="checks">
+      {% for d in executaveis %}
+        <label class="check"><input type="checkbox" name="executar_destino" value="{{ d.id }}"
+               {{ 'checked' if d.p.total_ops and not d.p.aviso else ('' if d.p.total_ops else 'disabled') }}>
+          #{{ d.id }} · {{ d.p.dest.nome_praca }} — {{ d.p.atualizar|length }} atualizar, {{ d.p.insercoes|length }} inserir, {{ d.p.retirar|length }} retirar{{ ' (nada a fazer)' if not d.p.total_ops }}{{ ' — confira o aviso' if d.p.aviso }}</label>
+      {% endfor %}
+      </div>
+      <small>Executa um destino por vez. Cada um tem backup e validação próprios (atualizar → inserir → retirar).</small>
+    </div>
+    <div class="campo">
+      <label for="confirmacao">Confirme digitando {{ palavra }}</label>
+      <input id="confirmacao" name="confirmacao" required autocomplete="off" placeholder="{{ palavra }}">
+      <small>O plano é refeito antes de gravar; se algo mudou, a execução é bloqueada.</small>
+    </div>
+    <div class="acoes">
+      <button type="submit" class="btn btn-primario" {{ 'disabled' if ativa }}>Executar →</button>
+    </div>
+  </form>
+</section>
+
+
+{% for d in detalhes if not d.erro %}
+{% set p = d.p %}
+<section class="cartao" id="dest-{{ d.id }}">
+  <details>
+    <summary><h2>Destino #{{ d.id }} · {{ p.dest.nome_praca }} · {{ p.dest.data }}</h2>
+      <span class="resumo-linha">{{ p.atualizar|length }} atualizar · {{ p.insercoes|length }} inserir · {{ p.retirar|length }} retirar · {{ p.pulados|length }} puladas</span></summary>
+
+    <h3>Breaks — origem × destino</h3>
+    {% set difs = p.breaks|selectattr('diferente')|list %}
+    <p class="nota">{{ p.breaks|length - p.breaks_diferentes }} de {{ p.breaks|length }} breaks já idênticos nas linhas-alvo. Tempo local previsto = após as operações (diferença restante vem de L/PT e outras linhas próprias do destino, que não são tocadas).</p>
+    {% if difs %}
+    <div class="tabela-wrap baixa"><table>
+      <thead><tr><th>Programa</th><th>Break</th><th>IP/PT</th><th class="num">Atualizar</th><th class="num">Inserir</th><th class="num">Retirar</th>
+        <th class="num">Local origem</th><th class="num">Local destino</th><th class="num">Previsto</th></tr></thead>
+      <tbody>{% for b in difs %}
+        <tr class="{{ 'linha-alerta' if b.local_previsto != b.local_origem }}"><td>{{ b.programa }}</td><td>{{ b.break }}</td><td>{{ b.ip_pt }}</td>
+          <td class="num">{{ b.atualizar }}</td><td class="num">{{ b.inserir }}</td><td class="num">{{ b.retirar }}</td>
+          <td class="num">{{ b.local_origem }}s</td><td class="num">{{ b.local_destino }}s</td><td class="num"><b>{{ b.local_previsto }}s</b></td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="ok-inline">Todos os breaks já estão idênticos à origem.</p>{% endif %}
+
+    {% if p.atualizar %}
+    <h3>Atualizar no lugar ({{ p.atualizar|length }})</h3>
+    <div class="tabela-wrap baixa"><table>
+      <thead><tr><th>Programa</th><th>Break</th><th>Pos.</th><th>Antes</th><th>Depois</th><th>Campos</th></tr></thead>
+      <tbody>{% for x in p.atualizar %}
+        <tr><td>{{ x.programa }}</td><td>{{ x.break }}</td><td>{{ x.posicao }}</td>
+          <td><span class="tag tag-{{ x.antes.origem }}">{{ x.antes.origem }}</span> {{ x.antes.tipo_midia }} <code class="cm-antes">{{ x.antes.cm_id }}</code> {{ x.antes.titulo_midia }} ({{ x.antes.tempo }}s)</td>
+          <td><span class="tag tag-{{ x.depois.origem }}">{{ x.depois.origem }}</span> {{ x.depois.tipo_midia }} <code class="cm-depois">{{ x.depois.cm_id }}</code> {{ x.depois.titulo_midia }} ({{ x.depois.tempo }}s)</td>
+          <td>{{ x.diferencas|join(', ') }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+
+    {% if d.insercoes %}
+    <h3>Inserir ({{ d.insercoes|length }})</h3>
+    <div class="tabela-wrap baixa"><table>
+      <thead><tr><th>Programa</th><th>Break</th><th>Origem/Tipo</th><th>CM</th><th>Título</th><th>Tempo</th><th>Posição</th></tr></thead>
+      <tbody>{% for i in d.insercoes %}
+        <tr><td>{{ i.programa }}</td><td>{{ i.break }}</td>
+            <td><span class="tag tag-{{ i.item.origem }}">{{ i.item.origem }}</span> {{ i.item.tipo_midia }}</td>
+            <td><code>{{ i.item.cm_id }}</code></td><td>{{ i.item.titulo_midia }}</td><td>{{ i.item.tempo }}s</td>
+            <td class="pos">{{ 'abaixo de' if i.linha == 'DOWN' else 'acima de' }} <span>{{ i.ancora_desc }}</span></td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+
+    {% if p.retirar %}
+    <h3>Retirar ({{ p.retirar|length }})</h3>
+    <div class="tabela-wrap baixa"><table>
+      <thead><tr><th>Programa</th><th>Break</th><th>Pos.</th><th>Origem/Tipo</th><th>CM</th><th>Título</th><th>Tempo</th><th>Cliente</th></tr></thead>
+      <tbody>{% for x in p.retirar %}
+        <tr><td>{{ x.programa }}</td><td>{{ x.break }}</td><td>{{ x.posicao }}</td>
+          <td><span class="tag tag-{{ x.origem }}">{{ x.origem }}</span> {{ x.tipo_midia }}</td><td><code>{{ x.cm_id }}</code></td>
+          <td>{{ x.titulo_midia }}</td><td>{{ x.tempo }}s</td><td>{{ x.cliente_controlador or '' }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+
+    <h3>Comerciais locais L/PT — nunca alterados ({{ p.comerciais|length }})</h3>
+    <div class="tabela-wrap baixa"><table>
+      <thead><tr><th>Programa</th><th>Break</th><th>Posição</th><th>CM</th><th>Título</th><th>Tempo</th><th>Cliente</th></tr></thead>
+      <tbody>
+      {% for c in p.comerciais %}
+        <tr><td>{{ c.programa }}</td><td>{{ c.break }}</td><td>{{ c.posicao_item }}</td><td><code>{{ c.cm_id }}</code></td>
+            <td>{{ c.titulo_midia }}</td><td>{{ c.tempo }}s</td><td>{{ c.cliente_controlador or '' }}</td></tr>
+      {% else %}<tr><td colspan="7" class="vazio">Nenhum comercial local no destino.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+
+    {% if p.pulados %}
+    <h3>Puladas ({{ p.pulados|length }})</h3>
+    <ul class="motivos">{% for m, n in p.motivos.items() %}<li><b>{{ n }}</b> — {{ m }}</li>{% endfor %}</ul>
+    <div class="tabela-wrap baixa"><table>
+      <thead><tr><th>Programa</th><th>Break</th><th>Origem/Tipo</th><th>CM</th><th>Título</th><th>Motivo</th></tr></thead>
+      <tbody>{% for x in p.pulados %}
+        <tr><td>{{ x.programa }}</td><td>{{ x.break }}</td><td><span class="tag tag-{{ x.origem }}">{{ x.origem }}</span> {{ x.tipo_midia }}</td>
+            <td><code>{{ x.cm_id }}</code></td><td>{{ x.titulo_midia }}</td><td>{{ x.motivo }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+    <p class="nota">Plano: <code>{{ p.arq_plano }}</code></p>
+  </details>
+</section>
+{% endfor %}
+{% endblock %}

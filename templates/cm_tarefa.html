@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% set secao = 'cm' %}
+{% block titulo %}Gravando CM ID · #{{ t.roteiro }}{% endblock %}
+{% block h1 %}Correção de CM ID · #{{ t.roteiro }}{% endblock %}
+{% block acoes_topo %}<span class="status status-{{ t.status }}">{{ t.status }}</span>{% endblock %}
+{% block conteudo %}
+{% if t.status == 'executando' %}<meta http-equiv="refresh" content="2">{% endif %}
+<section class="cartao">
+  {% set pct = (100 * t.feitos / t.total) if t.total else 100 %}
+  <div class="progresso"><div class="barra" style="width:{{ pct|round(0) }}%"></div></div>
+  <p class="progresso-txt"><b>{{ t.feitos }}</b> de <b>{{ t.total }}</b> linhas · início {{ t.inicio }}</p>
+
+  {% if t.recentes %}
+  <details {{ 'open' if t.status == 'executando' }}><summary>Últimas alterações</summary>
+    <div class="tabela-wrap baixa"><table>
+      <thead><tr><th>Programa</th><th>Break</th><th>Pos.</th><th>CM ID</th><th>HTTP</th></tr></thead>
+      <tbody>{% for r in t.recentes %}
+        <tr><td>{{ r.programa }}</td><td>{{ r.break }}</td><td>{{ r.posicao }}</td>
+          <td><span class="cm-antes">{{ r.cm_antes }}</span> → <span class="cm-depois">{{ r.cm_depois }}</span></td><td>{{ r.http }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+  </details>
+  {% endif %}
+</section>
+
+{% if t.resultado %}
+<section class="cartao">
+  {% set r = t.resultado %}
+  {% if r.erro %}
+    <div class="veredito falha">Falhou: {{ r.erro }}</div>
+  {% else %}
+    <div class="veredito {{ 'ok' if t.status == 'concluido' else 'falha' }}">
+      Validação {{ 'OK' if r.validacao.ok else 'FALHOU' }} — {{ r.validacao.alterados }}/{{ r.validacao.esperados }} CM IDs alterados · comerciais (PT) {{ r.validacao.comerciais }}
+      {% if r.falhas_http %} · {{ r.falhas_http|length }} recusados pelo sistema{% endif %}</div>
+    {% if r.validacao.erros %}<pre class="erro-detalhe">{{ r.validacao.erros|join('\n') }}</pre>{% endif %}
+    {% if r.falhas_http %}<pre class="erro-detalhe">{% for f in r.falhas_http %}{{ f.cm_antes }} (HTTP {{ f.http }}): {{ f.resposta }}
+{% endfor %}</pre>{% endif %}
+    <ul class="arquivos"><li>Backup: {{ r.backup }}</li><li>Log: {{ r.log }}</li></ul>
+  {% endif %}
+  <div class="acoes"><a class="btn btn-primario" href="{{ url_for('cm_index') }}">Nova correção</a></div>
+</section>
+{% endif %}
+{% endblock %}

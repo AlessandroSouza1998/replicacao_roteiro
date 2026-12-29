@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% set secao = 'manual' %}
+{% block titulo %}Execução{% endblock %}
+{% block h1 %}Execução e validação{% endblock %}
+{% block subtitulo %}<p>Origem <b>#{{ job.origem.id }} · {{ job.origem.nome_praca }}</b> ({{ job.origem.data }}) · início {{ job.inicio }}</p>{% endblock %}
+{% block acoes_topo %}<span class="status status-{{ job.status }}" id="status">{{ job.status }}</span>{% endblock %}
+{% block conteudo %}
+<ol class="etapas"><li class="feita">Seleção</li><li class="feita">Simulação</li><li class="ativa">Execução e validação</li></ol>
+<section class="cartao">
+
+  <div class="progresso"><div class="barra" id="barra" style="width:0%"></div></div>
+  <p class="progresso-txt" id="progresso-geral">Preparando…</p>
+</section>
+
+<div id="destinos">
+{% for d in job.destinos %}
+<section class="cartao destino-exec" id="exec-{{ d.id }}">
+  <div class="cab-linha">
+    <h2>Destino #{{ d.id }} · {{ d.nome_praca }} · {{ d.data }}</h2>
+    <span class="status status-{{ d.status }}" data-campo="status">{{ d.status }}</span>
+  </div>
+  <div class="progresso"><div class="barra" data-campo="barra" style="width:0%"></div></div>
+  <p class="progresso-txt"><b data-campo="feitos">{{ d.feitos }}</b> de <b>{{ d.total }}</b> operações (atualizar · inserir · retirar)</p>
+
+  <details data-campo="recentes-box">
+    <summary>Últimas operações</summary>
+    <div class="tabela-wrap baixa"><table>
+      <thead><tr><th>#</th><th>Programa</th><th>Break</th><th>CM</th><th>Operação</th><th>HTTP</th></tr></thead>
+      <tbody data-campo="recentes"><tr><td colspan="6" class="vazio">Aguardando…</td></tr></tbody>
+    </table></div>
+  </details>
+
+  <div data-campo="resultado" hidden>
+    <div class="veredito" data-campo="veredito"></div>
+    <div class="metricas" data-campo="metricas"></div>
+    <div data-campo="problemas"></div>
+    <ul class="arquivos" data-campo="arquivos"></ul>
+  </div>
+</section>
+{% endfor %}
+</div>
+
+<section class="cartao" id="bloco-fim" hidden>
+  <div class="veredito" id="veredito-geral"></div>
+  <div class="acoes"><a class="btn btn-primario" href="{{ url_for('index') }}">Nova replicação</a></div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>acompanharExecucao("{{ url_for('execucao_status', job_id=job.id) }}");</script>
+{% endblock %}

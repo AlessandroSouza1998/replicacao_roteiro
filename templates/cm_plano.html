@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% set secao = 'cm' %}
+{% block titulo %}Correção de CM ID · #{{ c.roteiro }}{% endblock %}
+{% block h1 %}Correção de CM ID · #{{ c.roteiro }}{% endblock %}
+{% block subtitulo %}<p>{{ c.rot.nome_praca }} · {{ c.rot.data }} · lido às {{ c.gerado_em }} ·
+  {{ 'todos os CM IDs' if c.todos else 'só com dígito a mais' }} · linhas {{ c.origens|join(', ') }}</p>{% endblock %}
+{% block acoes_topo %}<a class="btn" href="{{ url_for('cm_index') }}">← Voltar</a>{% endblock %}
+{% block conteudo %}
+<section class="cartao">
+  <div class="metricas">
+    <div class="metrica"><span>Linhas no roteiro</span><b>{{ c.total }}</b></div>
+    <div class="metrica {{ 'ruim' if c.plano else 'bom' }}"><span>CM IDs a alterar</span><b>{{ c.plano|length }}</b>
+      <small>{% for o, n in c.por_origem.items() %}{{ o }}: {{ n }}{{ ' · ' if not loop.last }}{% endfor %}</small></div>
+    <div class="metrica bom"><span>Comerciais (PT) bloqueados</span><b>{{ c.comerciais_bloqueados }}</b><small>nunca alterados</small></div>
+  </div>
+</section>
+
+{% if c.plano %}
+<section class="cartao">
+  <h2>Antes → depois</h2>
+  <input class="filtro-tabela" type="search" placeholder="Filtrar (programa, CM, título…)">
+  <div class="tabela-wrap"><table>
+    <thead><tr><th>Programa</th><th>Break</th><th>Pos.</th><th>Origem/Tipo</th><th>CM ID</th><th>Título</th></tr></thead>
+    <tbody>
+    {% for x in c.plano %}
+      <tr><td>{{ x.programa }}</td><td>{{ x.break }}</td><td>{{ x.posicao }}</td>
+        <td><span class="tag tag-{{ x.origem }}">{{ x.origem }}</span> {{ x.tipo_midia }}</td>
+        <td><span class="cm-antes">{{ x.cm_antes }}</span> → <span class="cm-depois">{{ x.cm_depois }}</span></td>
+        <td>{{ x.titulo_midia }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<section class="cartao">
+  <h2>Gravar no roteiro #{{ c.roteiro }}</h2>
+  <p class="sub">Faz backup, altera as {{ c.plano|length }} linhas e valida (só o CM ID pode mudar; quantidade e posições dos itens ficam iguais).
+    Antes de gravar, o roteiro é lido de novo; se mudou, a gravação é bloqueada para nova revisão.</p>
+  <form method="post" action="{{ url_for('cm_executar', cid=cid) }}" class="form-exec">
+    <div class="campo"><label for="conf">Confirme digitando {{ palavra }}</label>
+      <input id="conf" name="confirmacao" autocomplete="off" placeholder="{{ palavra }}" required></div>
+    <div class="acoes"><button type="submit" class="btn btn-perigo">Gravar {{ c.plano|length }} alterações</button></div>
+  </form>
+</section>
+{% else %}
+<section class="cartao"><p class="ok-inline">Nenhum CM ID para alterar neste roteiro com as opções escolhidas.</p></section>
+{% endif %}
+{% endblock %}

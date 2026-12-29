@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Painel de processos{% endblock %}
+{% block h1 %}Painel de processos{% endblock %}
+{% block subtitulo %}<p>Tudo que está replicando agora, ao vivo · atualizado às <b id="agora">—</b></p>{% endblock %}
+{% block acoes_topo %}
+  <a class="btn btn-primario" href="{{ url_for('automatica') }}">＋ Ligar replicação automática</a>
+{% endblock %}
+{% block conteudo %}
+<div class="kpis">
+  <div class="kpi vivo"><span><span class="pulso"></span> Grupos ao vivo</span><b id="k-grupos">0</b><small>replicação automática</small></div>
+  <div class="kpi pri"><span>Destinos recebendo</span><b id="k-destinos">0</b><small>roteiros sendo atualizados</small></div>
+  <div class="kpi ok"><span>Alterações replicadas</span><b id="k-ops">0</b><small>desde que o servidor subiu</small></div>
+  <div class="kpi alerta"><span>Execuções manuais</span><b id="k-manuais">0</b><small>em andamento</small></div>
+</div>
+
+<div class="secao-titulo"><h2>⟳ Replicação automática</h2><a class="link" href="{{ url_for('automatica') }}">gerenciar grupos →</a></div>
+<div class="processos" id="p-grupos"><div class="vazio-bloco">Carregando…</div></div>
+
+<div class="secao-titulo"><h2>▤ Execuções manuais</h2><a class="link" href="{{ url_for('index') }}">nova replicação manual →</a></div>
+<div class="processos" id="p-execucoes"></div>
+
+<div class="secao-titulo"><h2>✎ Correções de CM ID</h2><a class="link" href="{{ url_for('cm_index') }}">nova correção →</a></div>
+<div class="processos" id="p-cm"></div>
+{% endblock %}
+{% block scripts %}
+<script>acompanharPainel("{{ url_for('processos') }}", "{{ url_for('automatica') }}");</script>
+{% endblock %}

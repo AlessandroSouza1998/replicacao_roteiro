@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Replicador de Roteiros{% endblock %} · Marupi</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% set secao = secao|default('manual') %}
+<div class="app">
+  <aside class="lateral">
+    <a class="marca" href="{{ url_for('painel') }}">
+      <span class="logo">⇄</span>
+      <span>Replicador<small>Roteiros · Marupi</small></span>
+    </a>
+
+    <nav class="menu">
+      <span class="menu-titulo">Acompanhar</span>
+      <a class="{{ 'ativo' if secao == 'painel' }}" href="{{ url_for('painel') }}"><span class="ic">◉</span> Painel de processos
+        {% if grupos_ativos %}<span class="badge">{{ grupos_ativos|length }}</span>{% endif %}</a>
+      <span class="menu-titulo">Replicar</span>
+      <a class="{{ 'ativo' if secao == 'automatica' }}" href="{{ url_for('automatica') }}"><span class="ic">⟳</span> Automática</a>
+      <a class="{{ 'ativo' if secao == 'manual' }}" href="{{ url_for('index') }}"><span class="ic">▤</span> Manual</a>
+      <span class="menu-titulo">Ferramentas</span>
+      <a class="{{ 'ativo' if secao == 'cm' }}" href="{{ url_for('cm_index') }}"><span class="ic">✎</span> Correção de CM ID</a>
+    </nav>
+
+    <details class="regras">
+      <summary>Regras de replicação</summary>
+      <ul>
+        <li>Leva <b>CH</b> e <b>CP</b> (rede ou local) e <b>PT só de rede</b> (R/C).</li>
+        <li>A origem (R/C/L) de uma linha <b>nunca muda</b>.</li>
+        <li class="proibido"><b>L/PT nunca</b> é levado, alterado, retirado ou movido.</li>
+        <li>Correção de CM ID não mexe em nenhum PT.</li>
+      </ul>
+    </details>
+  </aside>
+
+  <main class="principal">
+    <header class="cabecalho">
+      <div>
+        <h1>{% block h1 %}{% endblock %}</h1>
+        {% block subtitulo %}{% endblock %}
+      </div>
+      <div class="botoes">
+        {% block acoes_topo %}{% endblock %}
+        {% if grupos_ativos %}
+          <a class="ao-vivo" href="{{ url_for('painel') }}" title="Replicação automática ligada"><span class="pulso"></span>
+            {{ grupos_ativos|length }} grupo{{ 's' if grupos_ativos|length > 1 }} ao vivo</a>
+        {% endif %}
+      </div>
+    </header>
+
+    <div class="conteudo">
+      {% with msgs = get_flashed_messages(with_categories=true) %}
+        {% for cat, msg in msgs %}<div class="aviso aviso-{{ cat }}">{{ msg }}</div>{% endfor %}
+      {% endwith %}
+      {% if ativa is defined and ativa %}
+        <div class="aviso aviso-info">Execução manual em andamento no roteiro #{{ ativa.destinos[0].id if ativa.destinos else '' }} —
+          <a href="{{ url_for('execucao', job_id=ativa.id) }}">acompanhar</a></div>
+      {% endif %}
+      {% block conteudo %}{% endblock %}
+    </div>
+  </main>
+</div>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

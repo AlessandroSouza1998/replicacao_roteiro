@@ -1,0 +1,11 @@
+# segredos (usuário/senha da plataforma)
+.env
+
+# ambiente e caches
+.venv/
+__pycache__/
+*.pyc
+
+# dados de execução: roteiros, backups, logs, planos e estado da replicação automática
+data/
+*.tmp

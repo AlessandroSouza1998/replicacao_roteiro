@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% set secao = 'cm' %}
+{% block titulo %}Correção de CM ID{% endblock %}
+{% block h1 %}Correção de CM ID{% endblock %}
+{% block subtitulo %}<p>Retira o último dígito do CM ID. Primeiro você vê a lista antes → depois; nada é gravado nesta etapa.</p>{% endblock %}
+{% block conteudo %}
+<section class="cartao">
+
+  <form method="post" action="{{ url_for('cm_simular') }}" class="form-exec">
+    <div class="campo">
+      <label for="filtro-cm">Filtrar roteiros</label>
+      <input id="filtro-cm" type="search" placeholder="ex.: 737 ou MANAUS">
+    </div>
+    <div class="campo">
+      <label for="roteiro">Roteiro</label>
+      <select id="roteiro" name="roteiro" required>
+        <option value="">Selecione…</option>
+        {% for r in roteiros %}
+        <option value="{{ r.id }}" data-busca="{{ (r.nome_praca ~ ' ' ~ r.estado ~ ' #' ~ r.id ~ ' ' ~ r.id ~ ' ' ~ r.data)|upper }}">
+          #{{ r.id }} · {{ r.nome_praca }} ({{ r.estado }}) · {{ r.data }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="campo">
+      <label>Quais CM IDs</label>
+      <div class="opcoes">
+        <label><input type="radio" name="modo" value="padrao" checked> Só os com dígito a mais (CM+7, P+8, L+7)</label>
+        <label><input type="radio" name="modo" value="todos"> Todos</label>
+      </div>
+    </div>
+    <div class="campo">
+      <label>Linhas</label>
+      <div class="opcoes">
+        <label><input type="checkbox" name="origem" value="L" checked> Locais (L)</label>
+        <label><input type="checkbox" name="origem" value="R" checked> Rede (R)</label>
+        <label><input type="checkbox" name="origem" value="C" checked> Rede (C)</label>
+      </div>
+    </div>
+    <p class="nota"><b>Comerciais (tipo PT: L/PT, R/PT, C/PT) nunca são alterados</b> — ficam fora da correção e qualquer tentativa é bloqueada.</p>
+    <div class="acoes"><button type="submit" class="btn btn-primario">Simular</button></div>
+  </form>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const f = document.getElementById("filtro-cm"), sel = document.getElementById("roteiro");
+  f.addEventListener("input", () => {
+    const t = f.value.trim().toUpperCase();
+    [...sel.options].forEach(o => { if (o.value) o.hidden = t && !o.dataset.busca.includes(t); });
+  });
+})();
+</script>
+{% endblock %}
