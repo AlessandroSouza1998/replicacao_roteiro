@@ -546,6 +546,17 @@ def iniciar():
 
 
 if __name__ == "__main__":
+    import socket
+    HOST = os.getenv("HOST", "127.0.0.1").strip() or "127.0.0.1"
+    PORTA = int(os.getenv("PORT", "5000") or 5000)
+    if HOST not in ("127.0.0.1", "localhost") and not (config.APP_USUARIO and config.APP_SENHA):
+        raise SystemExit("Para abrir o sistema para a rede (HOST=" + HOST + "), defina APP_USUARIO e APP_SENHA no .env.")
     iniciar()
-    print("Abra no navegador: http://127.0.0.1:5000")
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    print(f"Neste computador: http://127.0.0.1:{PORTA}")
+    if HOST not in ("127.0.0.1", "localhost"):
+        try:
+            ip = socket.gethostbyname(socket.gethostname())
+        except OSError:
+            ip = "<ip-desta-maquina>"
+        print(f"Outras máquinas da rede: http://{ip}:{PORTA}  (login: APP_USUARIO / APP_SENHA)")
+    app.run(host=HOST, port=PORTA, debug=False, threaded=True)
