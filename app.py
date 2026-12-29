@@ -551,6 +551,10 @@ if __name__ == "__main__":
     PORTA = int(os.getenv("PORT", "5000") or 5000)
     if HOST not in ("127.0.0.1", "localhost") and not (config.APP_USUARIO and config.APP_SENHA):
         raise SystemExit("Para abrir o sistema para a rede (HOST=" + HOST + "), defina APP_USUARIO e APP_SENHA no .env.")
+    # Nunca rodar duas cópias: a segunda retomaria os mesmos grupos automáticos em paralelo.
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        if s.connect_ex(("127.0.0.1", PORTA)) == 0:
+            raise SystemExit(f"Já existe um servidor rodando na porta {PORTA}. Nada foi iniciado.")
     iniciar()
     print(f"Neste computador: http://127.0.0.1:{PORTA}")
     if HOST not in ("127.0.0.1", "localhost"):
