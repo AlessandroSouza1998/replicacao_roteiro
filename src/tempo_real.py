@@ -4,7 +4,9 @@ Regras (decididas pelo usuário em 2026-12-28):
   - Compara a foto anterior da origem com a atual e replica só a diferença: linha nova → inserir,
     linha retirada → retirar, material/duração/título trocado → atualizar, linha movida → remanejar.
   - Escopo (2026-12-28): CH e CP de qualquer origem + PT de REDE (R/C). Nunca L/PT nem outros tipos (VH, CA…).
-  - A origem (R/C/L) de uma linha do destino nunca é alterada.
+  - A origem (R/C/L) de uma linha do destino nunca é alterada. Única exceção: linha recém-inserida ainda
+    sem origem (não confirmada). Quando o usuário confirma Rede/Local na origem, a mesma confirmação é
+    gravada no destino, e só se lá a origem ainda estiver vazia (nunca troca uma origem já definida).
   - L/PT do destino é INVIOLÁVEL: nunca levado, alterado, retirado nem movido (barreira em toda gravação
     e validação após cada ciclo).
   - Só dali em diante: diferenças que já existiam no início não são mexidas.
@@ -132,6 +134,8 @@ def calcular_delta(fa, fb, mapa):
                 aviso(b, "alterada na origem, mas a linha não existe no destino")
             continue
         dif = [k for k in CAMPOS_ATUALIZAR if valor_cmp(k, a.get(k)) != valor_cmp(k, b.get(k))]
+        if confirmou_origem(a, b):
+            dif.append("origem")
         if dif:
             atualizar.append({"op": "atualizar", "oid": oid, "antes": a, "dif": dif})
         if onde(a) != onde(b):
@@ -157,6 +161,16 @@ def calcular_delta(fa, fb, mapa):
     for x in posicionais + atualizar + retirar:
         x["depois"] = B.get(x["oid"])
     return {"retirar": retirar, "atualizar": atualizar, "posicionais": posicionais, "avisos": avisos}
+
+
+def sem_origem(it):
+    """Linha ainda sem origem confirmada (a plataforma pede ao usuário: Rede ou Local)."""
+    return not str((it or {}).get("origem") or "").strip()
+
+
+def confirmou_origem(a, b):
+    """Na origem, a linha estava sem origem e o usuário confirmou R, C ou L."""
+    return sem_origem(a) and not sem_origem(b)
 
 
 # ================================================================ gravação
@@ -267,10 +281,16 @@ def aplicar_delta(session, origem, destino, delta, fb, mapa, progresso=None):
                 pular(x, "a linha do destino é local: virar PT a transformaria em L/PT"); continue
             if d.get("cm_id") != x["antes"]["cm_id"]:
                 pular(x, f"conflito: no destino a linha está com {d.get('cm_id')} (alterada pelo operador)"); continue
-            conflito = [k for k in x["dif"] if valor_cmp(k, d.get(k)) not in (valor_cmp(k, x["antes"][k]), valor_cmp(k, x["depois"][k]))]
+            if "origem" in novo and not sem_origem(d) and valor_cmp("origem", d.get("origem")) != valor_cmp("origem", novo["origem"]):
+                avisos.append({"programa": x["depois"]["nome"], "break": x["depois"]["brk"], "cm_id": x["depois"]["cm_id"],
+                               "motivo": f"origem já confirmada no destino como {d.get('origem')}; mantida"})
+                novo.pop("origem")
+            conflito = [k for k in novo if valor_cmp(k, d.get(k)) not in (valor_cmp(k, x["antes"][k]), valor_cmp(k, x["depois"][k]))]
             if conflito:
                 pular(x, f"conflito: o destino tem valor próprio em {conflito}; não sobrescrito"); continue
             dados = {k: v for k, v in novo.items() if valor_cmp(k, d.get(k)) != valor_cmp(k, v)}
+            if "origem" in dados and not sem_origem(d):
+                dados.pop("origem")   # segurança: origem já definida no destino nunca é trocada
             if not dados:
                 continue
             r = _patch(session, f"{config.BASE_URL}/api/roteiros/{destino}/itens/{did}/atualizar", json=dados)

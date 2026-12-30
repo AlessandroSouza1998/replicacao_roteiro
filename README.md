@@ -10,7 +10,7 @@ Aplicação web (Flask) para replicar mídias entre roteiros da plataforma Rotei
 ## Regras
 - Leva **CH** e **CP** (rede ou local) e **PT só de rede** (R/C).
 - **L/PT** (comercial local) nunca é levado, alterado, retirado ou movido.
-- A origem (R/C/L) de uma linha do destino nunca é alterada.
+- A origem (R/C/L) de uma linha do destino nunca é alterada. Exceção (replicação automática): linha recém-inserida ainda sem origem recebe nos destinos a mesma confirmação Rede/Local feita na origem — nunca troca uma origem já definida.
 
 ## Como rodar
 ```bash
