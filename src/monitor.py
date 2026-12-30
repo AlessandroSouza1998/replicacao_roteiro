@@ -134,6 +134,34 @@ class Monitor(threading.Thread):
                                 "Diferenças que já existiam não serão mexidas.", did)
         self.persistir()
 
+    def confirmar_origens_pendentes(self, session):
+        """Linhas antigas do destino ainda sem origem: recebem a confirmação Rede/Local que a origem já tem."""
+        with self.trava:
+            try:
+                fb = TR.foto(ler_roteiro(session, self.origem))
+            except Exception as e:   # erro de rede: não é crítico, só não confere as pendências agora
+                self.evento("aviso", f"Não foi possível conferir origens pendentes: {e}")
+                return True
+            for did in self.destinos:
+                if self.parar_evento.is_set():
+                    return True
+                try:
+                    res = TR.preencher_origens(session, self.origem, did, fb, self.mapas[did])
+                except Exception as e:   # leitura do destino falhou antes de gravar
+                    self.evento("aviso", f"Não foi possível conferir origens pendentes: {e}", did)
+                    continue
+                for p in res["preenchidos"]:
+                    self.evento("atualizado", f"{p['programa']} brk {p['break']} · {p['cm_id']} — origem confirmada ({p['origem']}), pendência antiga", did)
+                if not res["ok"]:
+                    self.evento("erro", f"FALHA ao confirmar origens pendentes — {res['erro'] or 'validação encontrou problemas'}. Monitor parado.",
+                                did, {"problemas": res["problemas"][:20], "log": res["arq_log"]})
+                    return False
+                if res["preenchidos"]:
+                    t = self.totais.setdefault(did, {})
+                    t["atualizados"] = t.get("atualizados", 0) + len(res["preenchidos"])
+                    self.evento("ok", f"{len(res['preenchidos'])} origem(ns) pendente(s) confirmada(s) — validação OK", did, {"log": res["arq_log"]})
+        return True
+
     def replicar(self, session):
         self.status = "replicando"
         self.ciclos += 1
@@ -180,6 +208,10 @@ class Monitor(threading.Thread):
             self.evento("info", f"Monitor iniciado: origem #{self.origem} → destinos {', '.join('#' + str(d) for d in self.destinos)} "
                                 f"(verificação a cada {self.intervalo}s). Replica só as alterações; L/PT nunca.")
             self.iniciar_estado(session)
+            if not self.confirmar_origens_pendentes(session):
+                self.status = "falhou"
+                self.persistir(ativo=False)
+                return
             while not self.parar_evento.is_set():
                 try:
                     versao = self.versao(session)

@@ -10,6 +10,7 @@ Regras (decididas pelo usuário em 2026-12-28):
   - L/PT do destino é INVIOLÁVEL: nunca levado, alterado, retirado nem movido (barreira em toda gravação
     e validação após cada ciclo).
   - Só dali em diante: diferenças que já existiam no início não são mexidas.
+  - Ao ligar/retomar um grupo: linhas antigas do destino ainda sem origem recebem a confirmação que a origem já tem.
   - Posição: ao lado do vizinho da origem que tem par no destino (anterior → abaixo dele; senão o seguinte → acima).
   - Nunca sobrescreve às cegas: se a linha do destino não corresponde mais à da origem (operador mexeu), pula com aviso.
   - A mesma regra vale na sincronização manual; a Correção de CM ID continua bloqueando todo PT.
@@ -224,6 +225,66 @@ def conferir_posicao(dest, did, anc, linha):
         return False
     j, k = ordem.index(did), ordem.index(anc)
     return j == k + 1 if linha == "DOWN" else j == k - 1
+
+
+def pendencias_origem(fb, mapa, dest):
+    """Pares casados em que a origem já tem Rede/Local confirmado e a linha do destino ainda está sem origem."""
+    pend = []
+    for oid, did in mapa.items():
+        o = fb["itens"].get(oid)
+        if not o or o.get("retirado") or not levavel(o) or sem_origem(o):
+            continue
+        d = item_destino(dest, did)
+        if d is None or not sem_origem(d) or valor_cmp("cm_id", d.get("cm_id")) != valor_cmp("cm_id", o.get("cm_id")):
+            continue
+        if eh_comercial_local({**d, "origem": o["origem"]}):   # nunca criar L/PT
+            continue
+        pend.append({"oid": oid, "did": did, "origem": o["origem"], "programa": o["nome"], "break": o["brk"], "cm_id": o["cm_id"]})
+    return pend
+
+
+def preencher_origens(session, origem, destino, fb, mapa):
+    """Preenche no destino a origem (Rede/Local) das linhas antigas ainda não confirmadas, copiando a da origem.
+    Só origem vazia; nunca troca origem já definida; nunca cria L/PT. Backup antes, validação e log depois."""
+    antes = ler_roteiro(session, destino)
+    pend = pendencias_origem(fb, mapa, antes)
+    if not pend:
+        return {"preenchidos": [], "erro": None, "ok": True, "problemas": [], "arq_log": None}
+    ts = agora()
+    bkp = salvar_json(antes, "backup", f"tr_origem_{destino}_{ts}.json")
+    feitos, erro = [], None
+    try:
+        for p in pend:
+            r = _patch(session, f"{config.BASE_URL}/api/roteiros/{destino}/itens/{p['did']}/atualizar", json={"origem": p["origem"]})
+            if not r.ok:
+                raise RuntimeError(f"confirmar origem {p['cm_id']}: HTTP {r.status_code} — {r.text[:300]}")
+            feitos.append(p)
+            time.sleep(0.2)
+    except Exception as e:
+        erro = str(e)
+    depois = ler_roteiro(session, destino)
+    probs = list(validar_comerciais_locais(antes, depois)["problemas"])
+    alvo = {p["did"]: p for p in feitos}
+    for p in feitos:
+        d = item_destino(depois, p["did"])
+        if d is None or valor_cmp("origem", d.get("origem")) != valor_cmp("origem", p["origem"]):
+            probs.append({"erro": "origem não gravada", "cm_id": p["cm_id"]})
+    sig_depois = _assinaturas(depois)
+    for did_, sig in _assinaturas(antes).items():   # nada além das linhas pendentes pode mudar
+        if did_ in alvo:
+            continue
+        if sig_depois.get(did_) != sig:
+            probs.append({"erro": "linha fora das pendências mudou", "item_id": did_})
+            break
+    arq_log = salvar_json({"origem": origem, "destino": destino, "ts": ts, "tipo": "confirmar_origem_pendente",
+                           "erro": erro, "preenchidos": feitos, "problemas": probs, "arq_backup": str(bkp)},
+                          "logs", f"tr_origem_{origem}_{destino}_{ts}.json")
+    return {"preenchidos": feitos, "erro": erro, "ok": not erro and not probs, "problemas": probs, "arq_log": str(arq_log)}
+
+
+def _assinaturas(rot):
+    return {i["id"]: ((chave_prog(p["nome_programa"]), b["ordem_break"]), bool(i.get("retirado")), tuple(campos(i).values()))
+            for p in rot["programas"] for b in p["breaks"] for i in b.get("itens", [])}
 
 
 def aplicar_delta(session, origem, destino, delta, fb, mapa, progresso=None):
